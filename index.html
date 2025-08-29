@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Portal.com</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #121212;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    h1 { margin-top: 10px; }
+    .auth-box, .upload-box {
+      margin-bottom: 20px;
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    input, button {
+      margin: 5px;
+      padding: 8px;
+      width: 220px;
+    }
+    .search-box { margin: 20px 0; }
+    .search-box input {
+      padding: 10px; width: 250px;
+      border-radius: 5px; border: none;
+    }
+    .game-selection {
+      display: flex; flex-wrap: wrap;
+      justify-content: center; gap: 40px;
+    }
+    .game-tile {
+      width: 300px; height: 200px;
+      background: #1e1e1e; border: 2px solid #444;
+      border-radius: 10px; overflow: hidden;
+      cursor: pointer; text-align: center;
+      transition: transform 0.2s;
+    }
+    .game-tile:hover { transform: scale(1.05); }
+    .game-tile img {
+      width: 100%; height: 70%; object-fit: cover;
+    }
+    .no-results { margin-top: 20px; font-size: 18px; color: #bbb; }
+  </style>
+</head>
+<body>
+  <div class="auth-box" id="authBox">
+    <div id="loginSection">
+      <h3>Sign In</h3>
+      <input type="text" id="loginUser" placeholder="Username">
+      <input type="password" id="loginPass" placeholder="Password">
+      <button onclick="login()">Log In</button>
+      <p>Don't have an account? 
+        <a href="#" onclick="toggleRegister(true)">Register</a> 
+        or <a href="#" onclick="continueAsGuest()">Continue as Guest</a>
+      </p>
+    </div>
+    <div id="registerSection" style="display:none;">
+      <h3>Register</h3>
+      <input type="text" id="registerUser" placeholder="Username">
+      <input type="password" id="registerPass" placeholder="Password">
+      <button onclick="register()">Register</button>
+      <p>Already have an account? <a href="#" onclick="toggleRegister(false)">Login</a></p>
+    </div>
+    <div id="welcomeSection" style="display:none;">
+      <p>Welcome, <span id="welcomeUser"></span>!</p>
+      <button onclick="logout()">Log Out</button>
+    </div>
+  </div>
+
+  <!-- Upload game (only visible when logged in) -->
+  <div class="upload-box" id="uploadBox" style="display:none;">
+    <h3>Upload Your Game</h3>
+    <input type="text" id="gameTitle" placeholder="Game Title"><br>
+    <input type="text" id="gameImg" placeholder="Image URL"><br>
+    <input type="file" id="gameFile" accept=".html"><br>
+    <button onclick="uploadGame()">Upload Game</button>
+  </div>
+
+  <h1>🎮 Free Game Portal</h1>
+  <p>Play games for free. Sign in to save progress or continue as guest (progress won’t be saved).</p>
+
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="Search for a game..." onkeyup="searchGames()">
+  </div>
+
+  <div class="game-selection" id="gameSelection"></div>
+  <p class="no-results" id="noResults" style="display:none;">No games found 😢</p>
+
+  <script>
+    let users = JSON.parse(localStorage.getItem("users") || "[]");
+    let currentUser = localStorage.getItem("currentUser");
+    let uploadedGames = JSON.parse(localStorage.getItem("uploadedGames") || "[]");
+
+    const defaultGames = [
+      {
+        title: "WaterBal clicker",
+        link: "clicker.html",
+        img: "https://astonishing-bronze-plane-854.vscodeedu.app/BAL%20Clicker%202.png"
+      },
+      {
+        title: "Platformer Game",
+        link: "platformer.html",
+        img: "https://astonishing-bronze-plane-854.vscodeedu.app/Ontwerp%20zonder%20titel.png"
+      },
+      {
+        title: "TAV Clicker",
+        link: "TAVClicker.html",
+        img: "https://astonishing-bronze-plane-854.vscodeedu.app/TAVClicker.jpeg"
+      }
+    ];
+
+    function toggleRegister(show) {
+      document.getElementById("loginSection").style.display = show ? "none" : "block";
+      document.getElementById("registerSection").style.display = show ? "block" : "none";
+    }
+
+    function login() {
+      const user = document.getElementById("loginUser").value;
+      const pass = document.getElementById("loginPass").value;
+      const match = users.find(u => u.user === user && u.pass === pass);
+      if (!match) return alert("Wrong username or password");
+      localStorage.setItem("currentUser", user);
+      location.reload();
+    }
+
+    function register() {
+      const user = document.getElementById("registerUser").value;
+      const pass = document.getElementById("registerPass").value;
+      if (!user || !pass) return alert("Fill in all fields");
+      if (users.find(u => u.user === user)) return alert("Username already taken");
+      users.push({ user, pass });
+      localStorage.setItem("users", JSON.stringify(users));
+      alert("Registered! Please log in.");
+      toggleRegister(false);
+    }
+
+    function logout() {
+      localStorage.removeItem("currentUser");
+      location.reload();
+    }
+
+    function continueAsGuest() {
+      localStorage.removeItem("currentUser");
+      alert("You're continuing as guest. Progress will not be saved.");
+      document.getElementById("authBox").style.display = "none";
+    }
+
+    function renderGames() {
+      const gameSelection = document.getElementById("gameSelection");
+      gameSelection.innerHTML = "";
+      const allGames = [...defaultGames, ...uploadedGames];
+
+      allGames.forEach((game, index) => {
+        const tile = document.createElement("div");
+        tile.className = "game-tile";
+        tile.onclick = () => {
+          if (game.fileContent) {
+            // Save content temporarily and open play.html
+            localStorage.setItem("currentPlayGame", game.fileContent);
+            window.open("play.html", "_blank");
+          } else {
+            window.location.href = game.link;
+          }
+        };
+        tile.innerHTML = `
+          <img src="${game.img}" alt="${game.title}">
+          <h3>${game.title}</h3>
+        `;
+        gameSelection.appendChild(tile);
+      });
+    }
+
+    function uploadGame() {
+      const title = document.getElementById("gameTitle").value.trim();
+      const img = document.getElementById("gameImg").value.trim();
+      const file = document.getElementById("gameFile").files[0];
+      if (!title || !img || !file) return alert("Please fill in all fields and choose a file!");
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const content = e.target.result;
+        uploadedGames.push({ title, img, fileContent: content });
+        localStorage.setItem("uploadedGames", JSON.stringify(uploadedGames));
+        renderGames();
+        alert("Game uploaded successfully!");
+      };
+      reader.readAsText(file);
+    }
+
+    function searchGames() {
+      const input = document.getElementById("searchInput").value.toLowerCase();
+      const tiles = document.querySelectorAll(".game-tile");
+      let visibleCount = 0;
+
+      tiles.forEach(tile => {
+        const title = tile.querySelector("h3").textContent.toLowerCase();
+        if (title.includes(input)) {
+          tile.style.display = "block";
+          visibleCount++;
+        } else {
+          tile.style.display = "none";
+        }
+      });
+
+      document.getElementById("noResults").style.display = visibleCount === 0 ? "block" : "none";
+    }
+
+    // Show correct sections on load
+    if (currentUser) {
+      document.getElementById("loginSection").style.display = "none";
+      document.getElementById("registerSection").style.display = "none";
+      document.getElementById("welcomeSection").style.display = "block";
+      document.getElementById("welcomeUser").textContent = currentUser;
+      document.getElementById("uploadBox").style.display = "block"; 
+    }
+
+    renderGames();
+  </script>
+</body>
+<footer>&#169; Gear powerd games² &#169;</footer>
+</html>
